@@ -1,80 +1,105 @@
-# Nova A.I. Agency — Live Showroom (Front-End)
+# Nova A.I. — Premium Expert Portaal (`portaal.py`)
 
-A premium, dark-themed Vite + Vanilla JS front-end that starts **live WebRTC
-video calls** with specialized A.I. avatars using the official
-[`@d-id/client-sdk`](https://www.npmjs.com/package/@d-id/client-sdk).
+A premium dark/gold Flask portal that gives each expert a **live WebRTC talking
+avatar** via the official [`@d-id/client-sdk`](https://www.npmjs.com/package/@d-id/client-sdk),
+**while keeping `motor.py` as the brain.**
 
-> This is the customer-facing "showroom". It is separate from the Streamlit
-> backend in `app.py` (which uses OpenAI + ElevenLabs + D-ID `/talks`). The
-> showroom uses **D-ID Agents**, where D-ID hosts the avatar's face, voice, and
-> brain and streams it live to the browser.
+```
+Browser ──connect──▶  D-ID Agent      = live FACE + voice (WebRTC)
+Browser ──/api/chat─▶ motor.py (5000) = YOUR brain (memory, kennisbank…)
+motor answer ──────▶ manager.speak()  = avatar says YOUR text, live
+```
+
+The SDK is loaded straight from a CDN inside the page, so there is **no npm and
+no build step** — it fits your Flask-on-Hetzner setup as-is.
 
 ---
 
-## 1. Prerequisites
+## 1. Create your 12 D-ID Agents (one-time, required for live avatars)
 
-- **Node.js 18+** and npm (check with `node -v`).
-- A **D-ID account** with access to **Agents** (https://studio.d-id.com).
+The live avatar needs a D-ID **Agent** per expert. You have the photos already
+in `gezichten/`, so:
 
-## 2. Create your 4 agents in D-ID Studio
+1. Go to **https://studio.d-id.com → Agents → Create Agent**.
+2. Upload the matching photo (`gezichten/1.jpg` → Dokter Eva, etc.).
+3. Pick the **voice**. Tip: choose the **same ElevenLabs voice** you use in
+   `motor.py` so the avatar sounds identical.
+4. Save — copy the **Agent ID** (looks like `agt_xxxxxxxx`).
+5. Repeat for all 12. Then, in the Agent embed/share panel, generate a public
+   **Client Key** and add your portal's address to its **allowed domains**
+   (e.g. `http://167.233.65.212:8501`, and later your real domain).
 
-1. Open **D-ID Studio → Agents → Create Agent**.
-2. Build one agent per avatar: **Doctor, Mechanic, Lawyer, Parenting Coach**.
-   Give each a face image, a voice, and its instructions/knowledge (the "brain").
-3. Copy each saved agent's **Agent ID** (looks like `agt_xxxxxxxx`).
-4. In the Agent's **Embed / Share** panel, generate a **Client Key** — a public,
-   **domain-restricted** key meant for browser use.
+> The Client Key is browser-safe and domain-locked. It is **not** your secret
+> `Basic` D-ID API key — never put that one in the front-end.
 
-> ⚠️ The Client Key is *not* the secret `Basic` API key from `app.py`. Never put
-> that secret key in front-end code.
+## 2. Paste your credentials
 
-## 3. Add your credentials
+Open `portaal.py` → the **CONFIG** block near the top:
 
-Open **`src/config.js`** and paste your Client Key + 4 Agent IDs. You can also
-tweak the display names, roles, and neon accent colors there.
+- `DID_CLIENT_KEY` — your client key.
+- `EXPERTS[...]["agent_id"]` — the 12 agent IDs.
 
-(Optional) Prefer env vars? Copy `.env.example` to `.env` and fill it in instead.
+Or set them as environment variables (`DID_CLIENT_KEY`, `AGENT_1` … `AGENT_12`).
 
-## 4. Install & run
+**You can start before all agents exist:** any expert without an `agent_id`
+automatically falls back to **text-only mode**, so the portal still runs.
 
-```bash
-npm install
-npm run dev
-```
-
-Vite prints a local URL (default **http://localhost:5173**) and opens it.
-Pick an agent, click **Start Consult**, allow the page to play audio, and the
-chat box appears once the call is live.
-
-To make a production build:
+## 3. Run it (two terminals, same as before)
 
 ```bash
-npm run build      # outputs to dist/
-npm run preview    # serve the build locally
+# Terminal 1 — your brain
+python motor.py        # serves http://127.0.0.1:5000/chat
+
+# Terminal 2 — this portal
+python portaal.py      # serves http://0.0.0.0:8501
 ```
+
+Open the portal, click an expert → it connects the live avatar → the chat box
+appears once connected → type a question → `motor.py` answers and the avatar
+speaks it live.
+
+## 4. What `motor.py` should return
+
+The portal calls `GET /chat?agent_id=<id>&vraag=<text>` and expects JSON:
+
+```jsonc
+{
+  "chat_text": "Het antwoord van de expert…",   // REQUIRED — shown + spoken
+  "audio_url": "https://.../answer.mp3"          // OPTIONAL — your ElevenLabs
+}                                                 //   MP3 (public). If present,
+                                                  //   the avatar lip-syncs to it.
+```
+
+If you provide `audio_url`, the avatar speaks your **exact** ElevenLabs audio.
+If you omit it, the avatar speaks `chat_text` using the voice you set on the
+Agent in D-ID Studio. **Either way you no longer need to render `out_video_url`
+(`/talks` videos)** — that slow, credit-costing step is replaced by the live
+stream. You can strip it out of `motor.py` to save credits and time.
 
 ---
 
-## 5. Why you won't hit CORS errors
+## 5. Why you won't get CORS errors — and the ONE real gotcha (HTTPS)
 
-CORS pain usually comes from calling `https://api.d-id.com` **directly with your
-secret `Basic` key** from the browser (as the REST API in `app.py` does
-server-side). The showroom avoids that entirely:
+- The SDK talks to D-ID with your **Client Key**, and D-ID returns proper CORS
+  headers for it, so there's no CORS proxy to worry about. Just make sure your
+  portal's address is in the key's **allowed domains** in D-ID Studio.
+- **The real catch on your server is HTTPS, not CORS.** Browsers only allow the
+  **microphone** (your “Spraak” button / speech recognition — the
+  `not-allowed` error in your screenshots) on a **secure context**: `https://`
+  or `localhost`. A bare `http://167.233.65.212:8501` is *not* secure, so the
+  mic is blocked there.
+  - **Receiving** the avatar's video/audio works fine over plain `http`.
+  - **Microphone input** needs one of:
+    1. **Quick test:** SSH-tunnel the port to your laptop and open it on
+       `localhost` (a secure context):
+       `ssh -L 8501:localhost:8501 root@167.233.65.212` → browse
+       `http://localhost:8501`.
+    2. **Proper fix:** put a domain in front of the server with HTTPS
+       (Caddy or nginx + Let's Encrypt). Then mic + everything works for real users.
 
-- The `@d-id/client-sdk` connects to D-ID using your **Client Key**, and D-ID's
-  servers explicitly allow these browser requests (CORS headers are returned).
-- Authorization is **domain-restricted**, not origin-blocked — so make sure
-  `http://localhost:5173` (and later your production domain) is added to the
-  **allowed domains** for your Client Key in D-ID Studio. That's the one setting
-  people forget; if the call fails to connect, check it first.
-- Everything runs over the Vite dev server (a normal `http://localhost` origin),
-  not from a `file://` page — never open `index.html` by double-clicking it.
-
-If you *do* see a CORS or 401/403 error in the console:
-
-1. Confirm the **Client Key** is correct and not the secret API key.
-2. Confirm `localhost:5173` is in the key's **allowed domains** list.
-3. Confirm each **Agent ID** is valid and belongs to the same account.
+If a live connection fails, check, in order: (1) Client Key correct & not the
+secret key, (2) portal domain in the key's allowed list, (3) the `agent_id` is
+valid and from the same D-ID account.
 
 ---
 
@@ -82,23 +107,10 @@ If you *do* see a CORS or 401/403 error in the console:
 
 | File | Purpose |
 |------|---------|
-| `index.html`       | Page structure (dropdown, video frame, chat). |
-| `src/style.css`    | Dark navy/slate + neon-blue theme, FaceTime-style frame. |
-| `src/main.js`      | D-ID SDK connection, call lifecycle, chat. |
-| `src/config.js`    | **Your** Client Key + 4 Agent IDs (edit this). |
-| `vite.config.js`   | Dev server config. |
-| `app.py`           | Existing Streamlit backend (unrelated to the showroom). |
+| `portaal.py`     | The premium portal + live D-ID integration (edit the CONFIG block). |
+| `motor.py`       | Your brain (port 5000). Not in this repo — lives on your server. |
+| `gezichten/`     | Expert face photos `1.jpg … 12.jpg`. |
+| `app.py`         | Older Streamlit experiment — unrelated to the portal. |
 
----
-
-## 7. A note on architecture (worth a 2-min read)
-
-Your `app.py` pipeline (OpenAI → ElevenLabs → D-ID `/talks`) renders a *video
-file* after each message — great, but not a live call. The showroom uses D-ID
-**Agents** for true real-time streaming, which means D-ID also handles the LLM
-and voice.
-
-If you'd rather keep your own OpenAI + ElevenLabs "brain" *and* have live
-streaming, that's a different integration: D-ID's **Streaming API**
-(`/talks/streams`) where your backend mints a stream and you feed it audio. It's
-more wiring but keeps full control. Say the word and I'll build that variant too.
+> Note: this repo previously held a Vite/`@d-id/client-sdk` scaffold. We removed
+> it after deciding on **client-sdk inside Flask**, so there's now one clear path.
