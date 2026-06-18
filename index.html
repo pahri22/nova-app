@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nova A.I. Agency — Live Showroom</title>
+    <meta
+      name="description"
+      content="Start a live video consult with a specialized Nova A.I. avatar."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- Ambient background glow -->
+    <div class="aurora" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__mark">N</span>
+        <div class="brand__text">
+          <strong>NOVA</strong>
+          <span>A.I. Agency</span>
+        </div>
+      </div>
+      <span class="badge">Live Showroom</span>
+    </header>
+
+    <main class="stage">
+      <!-- ===== Left: control panel ===== -->
+      <section class="panel">
+        <h1 class="panel__title">Meet your specialist</h1>
+        <p class="panel__subtitle">
+          Choose an A.I. agent and start a real-time video consult.
+        </p>
+
+        <label class="field" for="agentSelect">Select an agent</label>
+        <div class="select-wrap">
+          <select id="agentSelect" aria-label="Select an agent"></select>
+          <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+
+        <div class="agent-meta" id="agentMeta">
+          <div class="agent-meta__role" id="agentRole"></div>
+          <div class="agent-meta__tagline" id="agentTagline"></div>
+        </div>
+
+        <button class="btn btn--primary" id="startBtn">
+          <span class="btn__dot"></span>
+          <span id="startBtnLabel">Start Consult</span>
+        </button>
+
+        <button class="btn btn--ghost" id="endBtn" hidden>End Consult</button>
+
+        <div class="status" id="status">
+          <span class="status__light" data-state="idle"></span>
+          <span id="statusText">Ready when you are.</span>
+        </div>
+      </section>
+
+      <!-- ===== Right: video + chat ===== -->
+      <section class="caller">
+        <div class="videoframe" id="videoFrame">
+          <video
+            id="agentVideo"
+            class="videoframe__video"
+            autoplay
+            playsinline
+          ></video>
+
+          <!-- Idle / placeholder overlay shown before connection -->
+          <div class="videoframe__idle" id="idleOverlay">
+            <div class="pulse-ring"></div>
+            <div class="idle-avatar" id="idleAvatar"></div>
+            <p class="idle-name" id="idleName"></p>
+            <p class="idle-hint">Press “Start Consult” to go live</p>
+          </div>
+
+          <!-- Connection / talking pill -->
+          <div class="livepill" id="livePill" hidden>
+            <span class="livepill__dot"></span>
+            <span id="livePillText">LIVE</span>
+          </div>
+        </div>
+
+        <!-- Transcript -->
+        <div class="transcript" id="transcript" hidden>
+          <div class="transcript__scroll" id="transcriptScroll"></div>
+        </div>
+
+        <!-- Chat input — appears only once connected -->
+        <form class="composer" id="composer" hidden>
+          <input
+            id="chatInput"
+            class="composer__input"
+            type="text"
+            autocomplete="off"
+            placeholder="Type your message…"
+          />
+          <button class="composer__send" id="sendBtn" type="submit" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12l16-8-6 8 6 8z" />
+            </svg>
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>© <span id="year"></span> Nova A.I. Agency</span>
+      <span>Powered by D-ID WebRTC streaming</span>
+    </footer>
+
+    <!-- App logic (ES module) -->
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
