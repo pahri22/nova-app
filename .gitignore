@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# local env / secrets
+.env
+.env.local
+
+# editor / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# python (existing backend)
+__pycache__/
+*.pyc
+.venv/
+venv/
